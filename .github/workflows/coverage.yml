@@ -48,6 +48,8 @@ jobs:
               --exclude 'build-coverage/' \
               --exclude '.*/traincascade/test/.*' \
               --exclude '.*/doctest/.*' \
+              --gcov-ignore-parse-errors=negative_hits.warn \
+              --gcov-ignore-errors=no_working_dir_found \
               --json-summary -o coverage.json
         python3 - <<'EOF'
         import json, os
