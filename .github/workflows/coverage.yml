@@ -1,0 +1,96 @@
+name: Coverage
+
+on:
+  push:
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  BUILD_TYPE: Debug
+
+jobs:
+  coverage:
+    name: Measure coverage and publish badge
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install OpenCV and coverage tools
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libopencv-dev gcovr
+
+    - name: Configure CMake with coverage flags
+      shell: bash
+      run: >
+        cmake -S . -B build-coverage
+        -DCMAKE_BUILD_TYPE=$BUILD_TYPE
+        -DCMAKE_C_FLAGS="--coverage -O0 -g"
+        -DCMAKE_CXX_FLAGS="--coverage -O0 -g"
+
+    - name: Build
+      shell: bash
+      run: cmake --build build-coverage --config $BUILD_TYPE
+
+    - name: Test
+      shell: bash
+      run: ctest --test-dir build-coverage --output-on-failure -C $BUILD_TYPE
+
+    - name: Compute coverage percentage
+      id: cov
+      shell: bash
+      run: |
+        gcovr --root . \
+              --exclude 'build-coverage/' \
+              --exclude '.*/traincascade/test/.*' \
+              --exclude '.*/doctest/.*' \
+              --gcov-ignore-parse-errors=negative_hits.warn \
+              --gcov-ignore-errors=no_working_dir_found \
+              --json-summary -o coverage.json
+        python3 - <<'EOF'
+        import json, os
+        data = json.load(open("coverage.json"))
+        pct = round(data.get("line_percent", 0))
+        if pct >= 90:
+            color = "brightgreen"
+        elif pct >= 75:
+            color = "green"
+        elif pct >= 60:
+            color = "yellowgreen"
+        elif pct >= 40:
+            color = "yellow"
+        elif pct >= 20:
+            color = "orange"
+        else:
+            color = "red"
+        with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+            fh.write(f"percent={pct}\n")
+            fh.write(f"color={color}\n")
+        EOF
+
+    - name: Generate coverage badge
+      uses: emibcn/badge-action@v2.0.3
+      with:
+        label: coverage
+        status: ${{ steps.cov.outputs.percent }}%
+        color: ${{ steps.cov.outputs.color }}
+        path: coverage.svg
+
+    - name: Stage badge for publishing
+      if: github.ref == 'refs/heads/main'
+      run: |
+        mkdir -p public
+        mv coverage.svg public/coverage.svg
+
+    - name: Publish badge to badges branch
+      if: github.ref == 'refs/heads/main'
+      uses: peaceiris/actions-gh-pages@v4
+      with:
+        github_token: ${{ secrets.GITHUB_TOKEN }}
+        publish_dir: ./public
+        publish_branch: badges
+        keep_files: true

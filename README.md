@@ -5,6 +5,7 @@
 [![macOS](https://github.com/vladiant/CascadeClassifier/actions/workflows/macos.yml/badge.svg)](https://github.com/vladiant/CascadeClassifier/actions/workflows/macos.yml)
 [![Static Check](https://github.com/vladiant/CascadeClassifier/actions/workflows/static_check.yml/badge.svg)](https://github.com/vladiant/CascadeClassifier/actions/workflows/static_check.yml)
 [![CodeQL](https://github.com/vladiant/CascadeClassifier/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/vladiant/CascadeClassifier/actions/workflows/codeql-analysis.yml)
+[![Coverage](https://raw.githubusercontent.com/vladiant/CascadeClassifier/badges/coverage.svg)](https://github.com/vladiant/CascadeClassifier/actions/workflows/coverage.yml)
 ## About
 
 Haar Cascade Classifier implementation, tools and docs.
@@ -19,6 +20,29 @@ releases. It contains:
 - the original sample-preparation, annotation, detection and
   visualisation utilities (`tools/`);
 - documentation on the relevant command-line flags (`docs/`).
+
+## Why this project exists
+
+OpenCV's legacy `opencv_traincascade` is the reference implementation of the Viola-Jones cascade trainer, but it depends on the old C-style ML classes (`CvDTree`, `CvBoost`, ...). This repository keeps that trainer buildable on its own, with modern CMake and C++17, and with tests around it.
+
+### Reproducibility
+- The legacy ML code the trainer needs is vendored (`traincascade/lib/src/o_*.cpp`), so training does not depend on what a given OpenCV release still ships.
+- A doctest suite covers the parameter handling and feature evaluators. Integration tests train real LBP and HAAR stages end to end and check that `cascade.xml` is produced.
+- CI builds and tests on Ubuntu, Windows and macOS, with static analysis and CodeQL.
+
+### Embedded and resource-constrained targets
+- Training is offline. Only a small `cascade.xml` ships to the device.
+- Inference needs no GPU or ML runtime: integral images or LBP lookups with early stage rejection.
+- LBP features are integer-only and fast; Haar features are more accurate but costlier; HOG is also available. This lets you choose the accuracy/speed trade-off per target.
+- Well suited to single-class detectors (fixed-pose parts, markers, simple objects) on CPU-only boards where a CNN is overkill.
+
+### Education
+- The whole pipeline is readable end to end: sample generation, feature evaluation, weak learners, AdaBoost and stage thresholds.
+- The class hierarchy is documented in the Doxygen-annotated headers, and the CLI parameters in `docs/`.
+- `opencv_visualisation` shows what each trained stage has learned.
+- The test suite and CI make it safe to experiment and modify.
+
+> **Scope note:** this is a maintained copy of a classic algorithm, not a replacement for modern deep-learning detectors. Choose it when size, simplicity, transparency or reproducibility matter more than state-of-the-art accuracy.
 
 ## Repository layout
 
@@ -71,7 +95,32 @@ opts.haar_mode = tc.HaarMode.BASIC
 ok = tc.train(opts)
 ```
 
+### Coverage
+
 A coverage-enabled build is also available under `build-coverage/`.
+Configure it with GCC/Clang coverage instrumentation, build, run the
+tests and generate an HTML report with `lcov`:
+
+```sh
+cmake -S . -B build-coverage -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_C_FLAGS="--coverage -O0 -g" \
+  -DCMAKE_CXX_FLAGS="--coverage -O0 -g"
+cmake --build build-coverage
+ctest --test-dir build-coverage/traincascade --output-on-failure
+
+lcov --directory build-coverage --capture --output-file coverage.info
+lcov --remove coverage.info '/usr/*' '*/build-coverage/*' \
+  '*/traincascade/test/*' '*/doctest/*' --output-file coverage.info
+genhtml coverage.info --output-directory build-coverage/coverage-html
+```
+
+The HTML report lands in `build-coverage/coverage-html/`.
+
+The [Coverage workflow](.github/workflows/coverage.yml) runs the same
+instrumented build in CI, measures line coverage with `gcovr`, and
+publishes the badge shown at the top of this README to the `badges`
+branch (no external coverage service required).
 
 ## 10-minute end-to-end tutorial (real public dataset)
 
