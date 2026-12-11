@@ -5,6 +5,7 @@
 [![macOS](https://github.com/vladiant/CascadeClassifier/actions/workflows/macos.yml/badge.svg)](https://github.com/vladiant/CascadeClassifier/actions/workflows/macos.yml)
 [![Static Check](https://github.com/vladiant/CascadeClassifier/actions/workflows/static_check.yml/badge.svg)](https://github.com/vladiant/CascadeClassifier/actions/workflows/static_check.yml)
 [![CodeQL](https://github.com/vladiant/CascadeClassifier/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/vladiant/CascadeClassifier/actions/workflows/codeql-analysis.yml)
+[![Coverage](https://raw.githubusercontent.com/vladiant/CascadeClassifier/badges/coverage.svg)](https://github.com/vladiant/CascadeClassifier/actions/workflows/coverage.yml)
 ## About
 
 Haar Cascade Classifier implementation, tools and docs.
@@ -71,7 +72,32 @@ opts.haar_mode = tc.HaarMode.BASIC
 ok = tc.train(opts)
 ```
 
+### Coverage
+
 A coverage-enabled build is also available under `build-coverage/`.
+Configure it with GCC/Clang coverage instrumentation, build, run the
+tests and generate an HTML report with `lcov`:
+
+```sh
+cmake -S . -B build-coverage -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_C_FLAGS="--coverage -O0 -g" \
+  -DCMAKE_CXX_FLAGS="--coverage -O0 -g"
+cmake --build build-coverage
+ctest --test-dir build-coverage/traincascade --output-on-failure
+
+lcov --directory build-coverage --capture --output-file coverage.info
+lcov --remove coverage.info '/usr/*' '*/build-coverage/*' \
+  '*/traincascade/test/*' '*/doctest/*' --output-file coverage.info
+genhtml coverage.info --output-directory build-coverage/coverage-html
+```
+
+The HTML report lands in `build-coverage/coverage-html/`.
+
+The [Coverage workflow](.github/workflows/coverage.yml) runs the same
+instrumented build in CI, measures line coverage with `gcovr`, and
+publishes the badge shown at the top of this README to the `badges`
+branch (no external coverage service required).
 
 ## 10-minute end-to-end tutorial (real public dataset)
 
