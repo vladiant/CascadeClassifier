@@ -78,7 +78,13 @@ jobs:
         label: coverage
         status: ${{ steps.cov.outputs.percent }}%
         color: ${{ steps.cov.outputs.color }}
-        path: public/coverage.svg
+        path: coverage.svg
+
+    - name: Stage badge for publishing
+      if: github.ref == 'refs/heads/main'
+      run: |
+        mkdir -p public
+        mv coverage.svg public/coverage.svg
 
     - name: Publish badge to badges branch
       if: github.ref == 'refs/heads/main'
