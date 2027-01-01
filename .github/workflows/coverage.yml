@@ -73,7 +73,7 @@ jobs:
         EOF
 
     - name: Generate coverage badge
-      uses: emibcn/badge-action@v2.0.3
+      uses: emibcn/badge-action@v2.0.4
       with:
         label: coverage
         status: ${{ steps.cov.outputs.percent }}%
